@@ -68,9 +68,6 @@ instance/
 # Scrapy stuff:
 .scrapy
 
-# Sphinx documentation
-docs/_build/
-
 # PyBuilder
 .pybuilder/
 target/
@@ -205,3 +202,7 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+\nstorage/\ntdms.db\n
+frontend/node_modules/
+frontend/dist/
+

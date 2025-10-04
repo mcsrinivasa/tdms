@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TDMS Platform (Simple UI)</title>
+    <style>
+      :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+      body { margin: 0; background: #f3f4f6; color: #111827; }
+      header { background: #111827; color: #fff; padding: 12px 16px; }
+      main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+      .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+      button { padding: 8px 12px; border: 1px solid #e5e7eb; background: #fff; border-radius: 6px; cursor: pointer; }
+      button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+      section { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+      h2 { margin: 0 0 8px 0; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      input, select { padding: 6px 8px; border: 1px solid #e5e7eb; border-radius: 6px; }
+      .muted { color: #6b7280; }
+      .ok { color: #065f46; }
+      .err { color: #991b1b; }
+      .hidden { display: none; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+      .card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>TDMS Platform</strong>
+      <span class="muted"> — Simple local UI (no external libs)</span>
+    </header>
+    <main>
+      <section>
+        <div class="toolbar">
+          <button onclick="loadHealth()">Health</button>
+          <button onclick="loadGroups()">List Groups</button>
+          <button onclick="loadPrograms()">List Programs</button>
+          <button onclick="loadPhases()">List Phases</button>
+          <button class="primary" onclick="toggle('#newGroupForm')">New Group</button>
+          <button class="primary" onclick="toggle('#newPhaseForm')">New Phase</button>
+        </div>
+
+        <div id="newGroupForm" class="row hidden">
+          <input id="groupName" placeholder="Group name" />
+          <input id="groupDesc" placeholder="Description" />
+          <button class="primary" onclick="createGroup()">Create</button>
+        </div>
+
+        <div id="newPhaseForm" class="row hidden" style="margin-top:8px;">
+          <input id="phaseName" placeholder="Phase name" />
+          <select id="phaseStatus">
+            <option value="draft">draft</option>
+            <option value="active">active</option>
+            <option value="complete">complete</option>
+          </select>
+          <input id="phaseEntityType" placeholder="entity_type (group/program/subsystem/component)" value="group" />
+          <input id="phaseEntityId" placeholder="entity_id" value="default" />
+          <button class="primary" onclick="createPhase()">Create</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Output</h2>
+        <pre id="output" class="muted" style="white-space: pre-wrap;">Click a button above to fetch data…</pre>
+      </section>
+
+      <section>
+        <h2>Data Preview</h2>
+        <div id="table"></div>
+      </section>
+    </main>
+
+    <script>
+      const API = '/v1';
+      const outEl = document.getElementById('output');
+      const tblEl = document.getElementById('table');
+
+      function toggle(sel){ const el = document.querySelector(sel); el.classList.toggle('hidden'); }
+      function show(data){ outEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2); }
+      function table(rows){
+        if (!Array.isArray(rows) || rows.length === 0){ tblEl.innerHTML = '<div class="muted">(no rows)</div>'; return; }
+        const cols = Array.from(new Set(rows.flatMap(r => Object.keys(r))));
+        const thead = '<thead><tr>' + cols.map(c=>`<th>${c}</th>`).join('') + '</tr></thead>';
+        const tbody = '<tbody>' + rows.map(r=>'<tr>' + cols.map(c=>`<td>${r[c] ?? ''}</td>`).join('') + '</tr>').join('') + '</tbody>';
+        tblEl.innerHTML = `<table>${thead}${tbody}</table>`;
+      }
+
+      async function req(path, opts){
+        const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+        if (!res.ok){ throw new Error(await res.text() || res.statusText); }
+        const ct = res.headers.get('content-type') || '';
+        return ct.includes('application/json') ? res.json() : res.text();
+      }
+
+      async function loadHealth(){ try { const d = await req('/health'); show(d); } catch(e){ show(e.message); } }
+      async function loadGroups(){
+        try{ const d = await fetch(API + '/hierarchy/groups').then(r=>r.json()); show(d); table(d); }
+        catch(e){ show(e.message); }
+      }
+      async function loadPrograms(){
+        try{ const d = await fetch(API + '/hierarchy/programs').then(r=>r.json()); show(d); table(d); }
+        catch(e){ show(e.message); }
+      }
+      async function loadPhases(){
+        try{ const d = await fetch(API + '/planning/phases').then(r=>r.json()); show(d); table(d); }
+        catch(e){ show(e.message); }
+      }
+      async function createGroup(){
+        const name = document.getElementById('groupName').value.trim();
+        const description = document.getElementById('groupDesc').value.trim();
+        if (!name){ show('Enter group name'); return; }
+        try{
+          const d = await req('/hierarchy/groups', { method:'POST', body: JSON.stringify({ name, description }) });
+          show(d); loadGroups();
+        }catch(e){ show(e.message); }
+      }
+      async function createPhase(){
+        const name = document.getElementById('phaseName').value.trim();
+        const status = document.getElementById('phaseStatus').value;
+        const entity_type = document.getElementById('phaseEntityType').value.trim();
+        const entity_id = document.getElementById('phaseEntityId').value.trim();
+        if (!name){ show('Enter phase name'); return; }
+        try{
+          const d = await req('/planning/phases', { method:'POST', body: JSON.stringify({ name, status, entity_type, entity_id }) });
+          show(d); loadPhases();
+        }catch(e){ show(e.message); }
+      }
+
+      // Auto-load some context
+      loadHealth();
+      loadGroups();
+    </script>
+  </body>
+  </html>
+
