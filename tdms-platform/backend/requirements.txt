@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+pandas
+openpyxl
+numpy
+scipy
+python-multipart
+psycopg2-binary
